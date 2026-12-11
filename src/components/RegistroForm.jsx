@@ -15,6 +15,7 @@ export const RegistroForm = () => {
     aceptaTerminos: false
   });
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
+  const [cargando, setCargando] = useState(false);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -24,16 +25,17 @@ export const RegistroForm = () => {
     });
   };
 
+  const emailLower = formData.email.trim().toLowerCase();
   const esDuoc =
-    formData.email.endsWith('@duoc.cl') ||
-    formData.email.endsWith('@duocuc.cl') ||
-    formData.email.endsWith('@profesor.duoc.cl');
+    emailLower.endsWith('@duoc.cl') ||
+    emailLower.endsWith('@duocuc.cl') ||
+    emailLower.endsWith('@profesor.duoc.cl');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const { nombre, email, password, confirmPassword, aceptaTerminos } = formData;
 
-    if (!nombre || !email || !password || !confirmPassword) {
+    if (!nombre.trim() || !email.trim() || !password || !confirmPassword) {
       setMensaje({ tipo: 'danger', texto: 'Por favor completa todos los campos requeridos.' });
       return;
     }
@@ -53,23 +55,24 @@ export const RegistroForm = () => {
       return;
     }
 
-    // REGISTRAR EN EL CONTEXTO GLOBAL
-    const res = register({
+    setCargando(true);
+    const res = await register({
       nombre,
       email,
-      password,
-      esDuoc,
-      role: 'user'
+      password
     });
+    setCargando(false);
 
     if (!res.success) {
       setMensaje({ tipo: 'danger', texto: res.message });
       return;
     }
 
-    // Éxito: Redirigir al Inicio tras registrarse
-    alert(`¡Bienvenido/a ${nombre}! Tu cuenta se ha creado e iniciado sesión correctamente.`);
-    navigate('/');
+    setMensaje({
+      tipo: 'success',
+      texto: `¡Bienvenido/a ${nombre.trim()}! Tu cuenta fue creada en el servidor. Redirigiendo...`
+    });
+    setTimeout(() => navigate('/'), 1000);
   };
 
   return (
@@ -141,12 +144,16 @@ export const RegistroForm = () => {
                     id="nombre"
                     type="text"
                     name="nombre"
+                    autoComplete="name"
                     placeholder="Ej. Constanza Silva"
                     value={formData.nombre}
                     onChange={handleChange}
                     className="bg-dark text-white border-secondary py-2"
                     required
                   />
+                  <Form.Text className="text-secondary">
+                    Sugerencia: Ingresa tu nombre y apellido tal como aparecerán en tu boleta.
+                  </Form.Text>
                 </Col>
 
                 <Col md={12} className="mb-3">
@@ -155,12 +162,16 @@ export const RegistroForm = () => {
                     id="email"
                     type="email"
                     name="email"
+                    autoComplete="email"
                     placeholder="ejemplo@duocuc.cl o correo personal"
                     value={formData.email}
                     onChange={handleChange}
                     className="bg-dark text-white border-secondary py-2"
                     required
                   />
+                  <Form.Text className="text-secondary">
+                    Sugerencia: Usa tu correo @duocuc.cl o @profesor.duoc.cl para activar el 20% OFF automático.
+                  </Form.Text>
                 </Col>
 
                 <Col md={6} className="mb-3">
@@ -169,6 +180,7 @@ export const RegistroForm = () => {
                     id="password"
                     type="password"
                     name="password"
+                    autoComplete="new-password"
                     placeholder="Mínimo 6 caracteres"
                     value={formData.password}
                     onChange={handleChange}
@@ -183,6 +195,7 @@ export const RegistroForm = () => {
                     id="confirmPassword"
                     type="password"
                     name="confirmPassword"
+                    autoComplete="new-password"
                     placeholder="Repite tu contraseña"
                     value={formData.confirmPassword}
                     onChange={handleChange}
@@ -203,8 +216,12 @@ export const RegistroForm = () => {
                 </Col>
               </Row>
 
-              <Button variant="success" type="submit" className="btn-neon-green w-100 py-2 fs-6 fw-bold">
-                {esDuoc ? '⚡ Registrarse y Activar 20% OFF Duoc' : 'Registrar Cuenta Gamer'}
+              <Button variant="success" type="submit" disabled={cargando} className="btn-neon-green w-100 py-2 fs-6 fw-bold">
+                {cargando
+                  ? 'Registrando cuenta...'
+                  : esDuoc
+                    ? '⚡ Registrarse y Activar 20% OFF Duoc'
+                    : 'Registrar Cuenta Gamer'}
               </Button>
             </Form>
           </Col>

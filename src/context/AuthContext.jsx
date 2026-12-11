@@ -1,4 +1,4 @@
-import { createContext, useState, useContext, useEffect } from 'react';
+import { createContext, useState, useContext } from 'react';
 import api from '../servicios/api';
 
 const AuthContext = createContext();
@@ -17,6 +17,21 @@ const tokenEsValido = (token) => {
   }
 };
 
+const construirUsuario = ({ token, email, nombre, rol }) => {
+  const emailLower = (email || '').toLowerCase();
+  const esDuoc =
+    emailLower.endsWith('@duocuc.cl') || emailLower.endsWith('@profesor.duoc.cl');
+
+  return {
+    email,
+    nombre: nombre || email,
+    rol,
+    role: rol,
+    esDuoc,
+    token,
+  };
+};
+
 export const AuthProvider = ({ children }) => {
   // Restaura la sesión al recargar (F5) solo si existe un JWT válido
   const [user, setUser] = useState(() => {
@@ -30,39 +45,37 @@ export const AuthProvider = ({ children }) => {
     return null;
   });
 
-  const [registeredUsers, setRegisteredUsers] = useState(() => {
-    const savedUsers = localStorage.getItem('registeredUsers');
-    return savedUsers ? JSON.parse(savedUsers) : [];
-  });
+  // Registra un usuario real en POST /api/v1/auth/registro y guarda su JWT
+  const register = async (newUser) => {
+    try {
+      const response = await api.post('/auth/registro', {
+        nombre: newUser.nombre?.trim(),
+        email: newUser.email?.trim(),
+        password: newUser.password,
+      });
 
-  useEffect(() => {
-    localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
-  }, [registeredUsers]);
+      const { token, email: correoUsuario, nombre, rol } = response.data || {};
+      if (!token) {
+        return { success: false, message: 'No se recibió token del servidor.' };
+      }
 
-  const register = (newUser) => {
-    const existe = registeredUsers.some(
-      (u) => u.email.toLowerCase() === newUser.email.toLowerCase()
-    );
-    if (existe) {
-      return { success: false, message: 'Este correo electrónico ya está registrado.' };
+      const usuarioAutenticado = construirUsuario({
+        token,
+        email: correoUsuario || newUser.email.trim(),
+        nombre: nombre || newUser.nombre.trim(),
+        rol: rol || 'ROLE_CLIENTE',
+      });
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(usuarioAutenticado));
+      setUser(usuarioAutenticado);
+
+      return { success: true, user: usuarioAutenticado };
+    } catch (error) {
+      const mensaje =
+        error.response?.data?.error || 'No se pudo completar el registro.';
+      return { success: false, message: mensaje };
     }
-
-    const emailLower = (newUser.email || '').toLowerCase();
-    const esDuoc =
-      emailLower.endsWith('@duocuc.cl') || emailLower.endsWith('@profesor.duoc.cl');
-
-    const usuarioConRol = {
-      ...newUser,
-      rol: newUser.rol || 'ROLE_CLIENTE',
-      role: newUser.role || 'ROLE_CLIENTE',
-      esDuoc,
-    };
-
-    setRegisteredUsers([...registeredUsers, usuarioConRol]);
-    setUser(usuarioConRol);
-    localStorage.setItem('user', JSON.stringify(usuarioConRol));
-
-    return { success: true };
   };
 
   // Inicia sesión contra POST /api/v1/auth/login
@@ -78,17 +91,12 @@ export const AuthProvider = ({ children }) => {
         return null;
       }
 
-      const emailLower = (correoUsuario || email || '').toLowerCase();
-      const esDuoc =
-        emailLower.endsWith('@duocuc.cl') || emailLower.endsWith('@profesor.duoc.cl');
-
-      const usuarioAutenticado = {
+      const usuarioAutenticado = construirUsuario({
+        token,
         email: correoUsuario || email.trim(),
         nombre: nombre || correoUsuario || email.trim(),
         rol,
-        role: rol,
-        esDuoc,
-      };
+      });
 
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(usuarioAutenticado));
@@ -100,6 +108,24 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Renueva el token JWT activo contra POST /api/v1/auth/refresh
+  const renovarToken = async () => {
+    try {
+      const response = await api.post('/auth/refresh');
+      const { token, email, nombre, rol } = response.data || {};
+      if (!token) return false;
+
+      const usuarioActualizado = construirUsuario({ token, email, nombre, rol });
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(usuarioActualizado));
+      setUser(usuarioActualizado);
+      return true;
+    } catch {
+      logout();
+      return false;
+    }
+  };
+
   const logout = () => {
     setUser(null);
     localStorage.removeItem('user');
@@ -107,7 +133,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, register }}>
+    <AuthContext.Provider value={{ user, login, logout, register, renovarToken }}>
       {children}
     </AuthContext.Provider>
   );

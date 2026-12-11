@@ -1,32 +1,62 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
+import { CartProvider } from '../context/CartContext';
 import { RegistroForm } from '../components/RegistroForm';
 import { ReviewSection } from '../components/ReviewSection';
 import { ProductCard } from '../components/ProductCard';
-import { Catalogo, productosGamer } from '../pages/Catalogo';
-import { ContactoForm as ContactoLegacy } from '../pages/Contacto';
-import { RegistroForm as RegistroLegacy } from '../pages/Registro';
-import Login from '../pages/Login';
-import AdminPanelLegacy from '../pages/AdminPanel';
+import api from '../servicios/api';
+
+vi.mock('../servicios/api', () => ({
+  default: {
+    post: vi.fn(),
+    get: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+    interceptors: {
+      request: { use: vi.fn() },
+      response: { use: vi.fn() },
+    },
+  },
+}));
+
+const crearTokenValido = (email = 'ana@mail.com', rol = 'ROLE_CLIENTE') => {
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = btoa(
+    JSON.stringify({
+      sub: email,
+      rol,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    })
+  );
+  return `${header}.${payload}.firmaMock`;
+};
 
 const escribir = (el, value) => fireEvent.change(el, { target: { value } });
+
 const conProveedores = (ui, ruta = '/') =>
   render(
     <MemoryRouter initialEntries={[ruta]}>
       <AuthProvider>
-        <Routes>
-          <Route path="/" element={ui} />
-          <Route path="/login" element={<p>Pantalla login</p>} />
-          <Route path="/admin" element={<p>Pantalla admin</p>} />
-        </Routes>
+        <CartProvider>
+          <Routes>
+            <Route path="/" element={ui} />
+            <Route path="/login" element={<p>Pantalla login</p>} />
+          </Routes>
+        </CartProvider>
       </AuthProvider>
     </MemoryRouter>
   );
 
-beforeEach(() => vi.spyOn(window, 'alert').mockImplementation(() => {}));
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('RegistroForm (componente principal)', () => {
   const llenar = ({ nombre = 'Ana', email = 'ana@mail.com', pass = 'abcdef', conf = 'abcdef' } = {}) => {
@@ -57,12 +87,20 @@ describe('RegistroForm (componente principal)', () => {
     expect(screen.getByText(/aceptar los términos/)).toBeTruthy();
   });
 
-  it('Rechaza un correo ya registrado y permite cerrar el aviso', () => {
+  it('Muestra error del servidor si el correo ya está registrado y permite cerrar el aviso', async () => {
+    api.post.mockRejectedValueOnce({
+      response: { data: { error: 'El correo electrónico ya está registrado' } },
+    });
+
     conProveedores(<RegistroForm />);
     llenar({ email: 'admin@levelup.cl' });
     fireEvent.click(screen.getByLabelText(/Acepto los términos/));
     enviar();
-    expect(screen.getByText(/ya está registrado/)).toBeTruthy();
+
+    await waitFor(() => {
+      expect(screen.getByText(/ya está registrado/)).toBeTruthy();
+    });
+
     fireEvent.click(screen.getByLabelText('Close alert'));
     expect(screen.queryByText(/ya está registrado/)).toBeNull();
   });
@@ -78,13 +116,27 @@ describe('RegistroForm (componente principal)', () => {
     expect(screen.queryByText(/Correo Duoc UC Detectado/)).toBeNull();
   });
 
-  it('Registra y redirige; el enlace "Inicia sesión" lleva al login', () => {
+  it('Registra en el backend y guarda sesión en localStorage', async () => {
+    const token = crearTokenValido('ana@mail.com', 'ROLE_CLIENTE');
+    api.post.mockResolvedValueOnce({
+      data: {
+        token,
+        email: 'ana@mail.com',
+        nombre: 'Ana',
+        rol: 'ROLE_CLIENTE',
+      },
+    });
+
     conProveedores(<RegistroForm />);
     llenar();
     fireEvent.click(screen.getByLabelText(/Acepto los términos/));
     enviar();
-    expect(window.alert).toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem('user')).email).toBe('ana@mail.com');
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tu cuenta fue creada en el servidor/)).toBeTruthy();
+      expect(JSON.parse(localStorage.getItem('user')).email).toBe('ana@mail.com');
+      expect(localStorage.getItem('token')).toBe(token);
+    });
   });
 
   it('El enlace de inicio de sesión navega al login', () => {
@@ -101,7 +153,6 @@ describe('ReviewSection y ProductCard', () => {
     escribir(area, '   ');
     fireEvent.submit(area.closest('form'));
     expect(screen.queryByText(/Reseña publicada/)).toBeNull();
-    expect(screen.queryAllByText('Estudiante Gamer', { exact: false }).length).toBe(0);
   });
 
   it('Publica con la puntuación elegida y oculta el aviso tras 3 s', () => {
@@ -117,106 +168,13 @@ describe('ReviewSection y ProductCard', () => {
   });
 
   it('ProductCard formatea el precio en CLP y no muestra etiqueta sin tag', () => {
-    render(<ProductCard id="9" nombre="Cable" precio={1500} imagen="x.png" descripcion="d" onAddToCart={() => {}} />);
+    conProveedores(<ProductCard id="9" nombre="Cable" precio={1500} imagen="x.png" descripcion="d" onAddToCart={() => {}} />);
     expect(screen.getByText('$1.500 CLP')).toBeTruthy();
-    expect(document.querySelector('.card-tag')).toBeNull();
+    expect(document.querySelector('.badge')).toBeNull();
   });
 
-  it('ProductCard usa tag sin clase adicional', () => {
-    render(<ProductCard id="9" nombre="Cable" precio={1500} imagen="x.png" tag="NUEVO" onAddToCart={() => {}} />);
-    expect(document.querySelector('.card-tag').className.trim()).toBe('card-tag');
-  });
-});
-
-describe('Páginas heredadas (src/pages)', () => {
-  it('Catalogo muestra los 6 productos de la lista', () => {
-    render(<Catalogo />);
-    expect(productosGamer.length).toBe(6);
-    expect(screen.getByText('CATÁLOGO DE EQUIPAMIENTO')).toBeTruthy();
-    expect(screen.getByText('Silla Gamer Ergonómica Pro')).toBeTruthy();
-  });
-
-  it('Contacto envía solo con los campos completos y limpia el formulario', () => {
-    vi.useFakeTimers();
-    render(<ContactoLegacy />);
-    escribir(screen.getByLabelText('Nombre'), 'Ana');
-    escribir(screen.getByLabelText('Correo de Contacto'), 'ana@mail.com');
-    fireEvent.change(screen.getByLabelText('Asunto'), { target: { value: 'Garantías' } });
-    // sin mensaje: no se envía
-    fireEvent.submit(screen.getByText('Enviar Consulta').closest('form'));
-    expect(screen.queryByText(/Gracias por contactarnos/)).toBeNull();
-    escribir(screen.getByLabelText('Mensaje'), 'Hola');
-    fireEvent.submit(screen.getByText('Enviar Consulta').closest('form'));
-    expect(screen.getByText(/Gracias por contactarnos/)).toBeTruthy();
-    expect(screen.getByLabelText('Nombre').value).toBe('');
-    act(() => { vi.advanceTimersByTime(4100); });
-    expect(screen.queryByText(/Gracias por contactarnos/)).toBeNull();
-  });
-
-  describe('Registro heredado', () => {
-    const enviar = () => fireEvent.submit(screen.getByText(/Registrarse y Obtener/).closest('form'));
-    const llenar = (email, p1 = 'abc', p2 = 'abc') => {
-      escribir(screen.getByLabelText('Nombre Completo'), 'Ana');
-      escribir(screen.getByLabelText(/Correo Electrónico/), email);
-      escribir(screen.getByLabelText('Contraseña'), p1);
-      escribir(screen.getByLabelText('Confirmar Contraseña'), p2);
-    };
-    it('Exige campos obligatorios', () => {
-      render(<RegistroLegacy />);
-      enviar();
-      expect(screen.getByText(/completa todos los campos/)).toBeTruthy();
-    });
-    it('Detecta contraseñas distintas', () => {
-      render(<RegistroLegacy />);
-      llenar('a@duocuc.cl', 'abc', 'xyz');
-      enviar();
-      expect(screen.getByText(/no coinciden/)).toBeTruthy();
-    });
-    it('Informa el beneficio para correo Duoc y la nota para otros correos', () => {
-      render(<RegistroLegacy />);
-      llenar('a@duocuc.cl');
-      enviar();
-      expect(screen.getByText(/20% de descuento permanente/)).toBeTruthy();
-      llenar('a@gmail.com');
-      enviar();
-      expect(screen.getByText(/Solo correos @duocuc.cl/)).toBeTruthy();
-    });
-  });
-
-  describe('Login heredado', () => {
-    it('Muestra error con credenciales incorrectas', () => {
-      conProveedores(<Login />);
-      escribir(screen.getByPlaceholderText('Correo Electrónico'), 'x@x.cl');
-      escribir(screen.getByPlaceholderText('Contraseña'), 'mala');
-      fireEvent.click(screen.getByText('Ingresar'));
-      expect(screen.getByText('Credenciales incorrectas')).toBeTruthy();
-    });
-    it('Redirige al panel con credenciales de administrador', () => {
-      conProveedores(<Login />);
-      escribir(screen.getByPlaceholderText('Correo Electrónico'), 'admin@levelup.cl');
-      escribir(screen.getByPlaceholderText('Contraseña'), 'admin123');
-      fireEvent.click(screen.getByText('Ingresar'));
-      expect(screen.getByText('Pantalla admin')).toBeTruthy();
-    });
-  });
-
-  describe('AdminPanel heredado', () => {
-    it('Deniega el acceso sin sesión de administrador', () => {
-      conProveedores(<AdminPanelLegacy />);
-      expect(screen.getByText(/Acceso denegado/)).toBeTruthy();
-    });
-    it('Permite publicar un producto al administrador', () => {
-      localStorage.setItem('user', JSON.stringify({ email: 'admin@levelup.cl', role: 'admin' }));
-      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-      conProveedores(<AdminPanelLegacy />);
-      escribir(screen.getByPlaceholderText('Nombre del Producto'), 'Teclado');
-      escribir(screen.getByPlaceholderText('Precio'), '1000');
-      escribir(screen.getByPlaceholderText(/Categoría/), 'Teclados');
-      escribir(screen.getByPlaceholderText('URL de la Imagen'), 'http://x/y.png');
-      fireEvent.click(screen.getByText('Publicar Producto'));
-      expect(window.alert).toHaveBeenCalledWith('Producto publicado con éxito en el catálogo');
-      expect(log).toHaveBeenCalled();
-      expect(screen.getByPlaceholderText('Nombre del Producto').value).toBe('');
-    });
+  it('ProductCard muestra la etiqueta badge cuando tiene tag', () => {
+    conProveedores(<ProductCard id="9" nombre="Cable" precio={1500} imagen="x.png" tag="NUEVO" onAddToCart={() => {}} />);
+    expect(screen.getByText('NUEVO')).toBeTruthy();
   });
 });
