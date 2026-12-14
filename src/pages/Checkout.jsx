@@ -49,7 +49,7 @@ export const Checkout = () => {
 
   try {
     // Envía el carrito real a Spring Boot (POST /pedidos)
-    const pedidoConfirmado = await enviarPedido(cart);
+    const pedidoConfirmado = await enviarPedido(cart, datosEnvio);
 
     setResumenCompra({
       nroOrden: `#${pedidoConfirmado.id}`,
@@ -155,11 +155,20 @@ export const Checkout = () => {
                 {resumenCompra?.items.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <img
-                        src={item.imagen}
-                        alt={item.nombre}
-                        style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '4px' }}
-                      />
+                      {item.imagen ? (
+                        <img
+                          src={item.imagen}
+                          alt={item.nombre}
+                          style={{ width: '45px', height: '45px', objectFit: 'cover', borderRadius: '4px' }}
+                        />
+                      ) : (
+                        <div
+                          className="d-flex align-items-center justify-content-center bg-dark text-white rounded fs-4"
+                          style={{ width: '45px', height: '45px' }}
+                        >
+                          {item.emoji || '🎮'}
+                        </div>
+                      )}
                     </td>
                     <td className="fw-semibold text-dark">{item.nombre}</td>
                     <td className="text-center">${item.precio.toLocaleString('es-CL')}</td>

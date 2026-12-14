@@ -3,42 +3,78 @@ import api from '../servicios/api';
 
 const AuthContext = createContext();
 
-// Verifica si el JWT guardado sigue vigente (decodificando el payload Base64)
-const tokenEsValido = (token) => {
-  if (!token) return false;
+// Decodifica el payload Base64Url del JWT
+const decodificarPayload = (token) => {
+  if (!token) return null;
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    if (payload.exp && payload.exp * 1000 < Date.now()) {
-      return false; // Token expirado
-    }
-    return true;
+    const base64Url = token.split('.')[1];
+    if (!base64Url) return null;
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64));
   } catch {
-    return false;
+    return null;
   }
 };
 
+// Verifica si el JWT guardado sigue vigente
+const tokenEsValido = (token) => {
+  const payload = decodificarPayload(token);
+  if (!payload) return false;
+  if (payload.exp && payload.exp * 1000 < Date.now()) {
+    return false; // Token expirado
+  }
+  return true;
+};
+
+// Extrae el rol firmado dentro del JWT (con respaldo por si un test usa un token mock)
+const extraerRolDesdeToken = (token, rolFallback) => {
+  const payload = decodificarPayload(token);
+  if (!payload) return rolFallback || null;
+
+  if (payload.rol) return payload.rol;
+  if (payload.role) return payload.role;
+  if (Array.isArray(payload.authorities) && payload.authorities.length > 0) {
+    const primero = payload.authorities[0];
+    return typeof primero === 'string' ? primero : primero.authority;
+  }
+  return rolFallback || null;
+};
+
 const construirUsuario = ({ token, email, nombre, rol }) => {
-  const emailLower = (email || '').toLowerCase();
+  const payload = decodificarPayload(token);
+  const correoFinal = payload?.sub || email || '';
+  const rolFinal = extraerRolDesdeToken(token, rol);
+  const emailLower = correoFinal.toLowerCase();
   const esDuoc =
     emailLower.endsWith('@duocuc.cl') || emailLower.endsWith('@profesor.duoc.cl');
 
   return {
-    email,
-    nombre: nombre || email,
-    rol,
-    role: rol,
+    email: correoFinal,
+    nombre: nombre || correoFinal,
+    rol: rolFinal,
+    role: rolFinal,
     esDuoc,
     token,
   };
 };
 
 export const AuthProvider = ({ children }) => {
-  // Restaura la sesión al recargar (F5) solo si existe un JWT válido
+  // Restaura la sesión al recargar (F5) tomando el rol desde el JWT válido, no desde localStorage.user
   const [user, setUser] = useState(() => {
     const token = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
     if (token && savedUser && tokenEsValido(token)) {
-      return JSON.parse(savedUser);
+      try {
+        const parsed = JSON.parse(savedUser);
+        return construirUsuario({
+          token,
+          email: parsed.email,
+          nombre: parsed.nombre,
+          rol: parsed.rol,
+        });
+      } catch {
+        // Si el JSON guardado está corrupto, limpiamos
+      }
     }
     localStorage.removeItem('token');
     localStorage.removeItem('user');

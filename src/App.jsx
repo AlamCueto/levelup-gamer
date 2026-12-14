@@ -1163,9 +1163,11 @@ function AppContent() {
 
   return (
     <div className="min-vh-100 bg-black text-white d-flex flex-column">
-      <HeaderNav onOpenCart={() => setShowCart(true)} />
+      <header>
+        <HeaderNav onOpenCart={() => setShowCart(true)} />
+      </header>
 
-      <Container className="flex-grow-1 py-3">
+      <Container as="main" className="flex-grow-1 py-3">
         {errorApi && (
           <Alert variant="danger" className="my-3">
             <strong>Error de conexión con la API:</strong> {errorApi}
@@ -1235,6 +1237,20 @@ function AppContent() {
           </Routes>
         )}
       </Container>
+
+      <footer className="bg-dark text-light border-top border-secondary py-4 mt-auto">
+        <Container className="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+          <div>
+            <span className="fw-bold text-uppercase">
+              LEVEL-UP <span className="neon-green">GAMER</span>
+            </span>{' '}
+            <small className="text-secondary">© 2026 Todos los derechos reservados.</small>
+          </div>
+          <small className="text-secondary">
+            Tienda Gamer Chile · Beneficio 20% OFF Comunidad Duoc UC
+          </small>
+        </Container>
+      </footer>
 
       <CartModal show={showCart} onHide={() => setShowCart(false)} />
     </div>

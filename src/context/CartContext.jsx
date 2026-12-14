@@ -5,7 +5,20 @@ const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
   const { user } = useAuth();
-  const [cart, setCart] = useState([]);
+
+  //Guardar carrito en localStorage
+  const [cart, setCart] = useState(() => {
+  try {
+    const guardado = localStorage.getItem('cart');
+    return guardado ? JSON.parse(guardado) : [];
+  } catch {
+    return [];
+  }
+});
+
+useEffect(() => {
+  localStorage.setItem('cart', JSON.stringify(cart));
+}, [cart]);
 
   const rol = user?.rol || user?.role || null;
   const esVendedor = rol === 'ROLE_VENDEDOR';
@@ -56,7 +69,10 @@ export const CartProvider = ({ children }) => {
     setCart((prevCart) => prevCart.filter((item) => item.id !== id));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    setCart([]);
+    localStorage.removeItem('cart');
+  };
 
   // --- CÁLCULOS MATEMÁTICOS Y REGLA DUOC ---
   const subtotal = esVendedor
