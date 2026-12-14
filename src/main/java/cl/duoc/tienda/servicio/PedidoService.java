@@ -32,6 +32,10 @@ public class PedidoService {
         return pedidos.findAll(Sort.by(Sort.Direction.DESC, "id"));
     }
 
+    public List<Pedido> listarPorUsuario(String emailUsuario) {
+        return pedidos.findByEmailUsuarioOrderByIdDesc(emailUsuario);
+    }
+
     public Pedido buscar(Long id) {
         return pedidos.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe la orden " + id));
@@ -39,8 +43,13 @@ public class PedidoService {
 
     @Transactional
     public Pedido crear(PedidoRequest solicitud) {
+        return crear(solicitud, solicitud.emailCliente());
+    }
+
+    @Transactional
+    public Pedido crear(PedidoRequest solicitud, String emailUsuario) {
         int unidades = 0;
-        int total = 0;
+        int subtotal = 0;
         Pedido nuevoPedido = new Pedido(LocalDateTime.now(), 0, 0);
 
         for (LineaPedido linea : solicitud.lineas()) {
@@ -55,17 +64,29 @@ public class PedidoService {
 
             producto.setStock(producto.getStock() - linea.cantidad());
             unidades += linea.cantidad();
-            total += producto.getPrecio() * linea.cantidad();
+            subtotal += producto.getPrecio() * linea.cantidad();
 
             DetalleBoleta detalle = new DetalleBoleta(nuevoPedido, producto, linea.cantidad(), producto.getPrecio());
             nuevoPedido.agregarDetalle(detalle);
         }
 
-        Pedido pedidoFinal = new Pedido(LocalDateTime.now(), unidades, total);
-        for (DetalleBoleta det : nuevoPedido.getDetalles()) {
-            pedidoFinal.agregarDetalle(det);
-        }
+        boolean esDuoc = emailUsuario != null &&
+                (emailUsuario.toLowerCase().endsWith("@duocuc.cl") ||
+                        emailUsuario.toLowerCase().endsWith("@profesor.duoc.cl"));
+        int totalFinal = esDuoc ? (int) Math.round(subtotal * 0.8) : subtotal;
 
-        return pedidos.save(pedidoFinal);
+        nuevoPedido.setUnidades(unidades);
+        nuevoPedido.setTotal(totalFinal);
+        nuevoPedido.setEmailUsuario(emailUsuario);
+        String nombreCompleto = ((solicitud.nombreCliente() != null ? solicitud.nombreCliente() : "") + " " +
+                (solicitud.apellidosCliente() != null ? solicitud.apellidosCliente() : "")).trim();
+        nuevoPedido.setNombreCliente(nombreCompleto.isEmpty() ? emailUsuario : nombreCompleto);
+        nuevoPedido.setCalle(solicitud.calle());
+        nuevoPedido.setDepto(solicitud.depto());
+        nuevoPedido.setRegion(solicitud.region());
+        nuevoPedido.setComuna(solicitud.comuna());
+        nuevoPedido.setIndicaciones(solicitud.indicaciones());
+
+        return pedidos.save(nuevoPedido);
     }
 }

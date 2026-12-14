@@ -33,11 +33,23 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"error\":\"No autenticado: falta token JWT válido\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"error\":\"Acceso denegado: rol sin permisos\"}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
-                        // 1. Autenticación y documentación Swagger públicas
-                        .requestMatchers("/api/v1/auth/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        // 1. Autenticación pública (login y registro) y Swagger
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/registro",
+                                "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                        // 2. Productos: lectura pública en catálogo; CRUD exclusivo para ADMIN
+                        // 2. Productos: lectura pública; CRUD exclusivo para ADMIN
                         .requestMatchers(HttpMethod.GET, "/api/v1/productos/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/productos/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/productos/**").hasAuthority("ROLE_ADMIN")
@@ -45,14 +57,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/productos/**").hasAuthority("ROLE_ADMIN")
 
                         // 3. Pedidos / Órdenes:
-                        // Crear orden (comprar): CLIENTE y ADMIN (VENDEDOR solo visualiza)
                         .requestMatchers(HttpMethod.POST, "/api/v1/pedidos/**")
                         .hasAnyAuthority("ROLE_ADMIN", "ROLE_CLIENTE")
-                        // Ver lista y detalle de órdenes: ADMIN y VENDEDOR
+                        .requestMatchers(HttpMethod.GET, "/api/v1/pedidos/mis-pedidos")
+                        .hasAnyAuthority("ROLE_ADMIN", "ROLE_CLIENTE")
                         .requestMatchers(HttpMethod.GET, "/api/v1/pedidos/**")
                         .hasAnyAuthority("ROLE_ADMIN", "ROLE_VENDEDOR")
 
-                        // 4. Cualquier otra ruta requiere estar autenticado
+                        // 4. Cualquier otra ruta (incluido /api/v1/auth/refresh) requiere JWT válido
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFiltro, UsernamePasswordAuthenticationFilter.class);
 

@@ -2,6 +2,7 @@ package cl.duoc.tienda.controlador;
 
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,6 +31,11 @@ public class PedidoController {
         return servicio.listar();
     }
 
+    @GetMapping("/mis-pedidos")
+    public List<Pedido> misPedidos(Authentication auth) {
+        return servicio.listarPorUsuario(auth.getName());
+    }
+
     @GetMapping("/{id}")
     public Pedido obtener(@PathVariable Long id) {
         return servicio.buscar(id);
@@ -37,7 +43,8 @@ public class PedidoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Pedido crear(@Valid @RequestBody PedidoRequest solicitud) {
-        return servicio.crear(solicitud);
+    public Pedido crear(@Valid @RequestBody PedidoRequest solicitud, Authentication auth) {
+        String emailAutenticado = (auth != null) ? auth.getName() : solicitud.emailCliente();
+        return servicio.crear(solicitud, emailAutenticado);
     }
 }

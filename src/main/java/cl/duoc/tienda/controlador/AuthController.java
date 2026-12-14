@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -54,12 +55,62 @@ public class AuthController {
         }
 
         String token = jwtService.generarToken(usuario.getEmail(), usuario.getRol());
-        LoginResponse response = new LoginResponse(
+        return ResponseEntity.ok(new LoginResponse(
                 token,
                 usuario.getEmail(),
                 usuario.getNombre(),
-                usuario.getRol());
+                usuario.getRol()));
+    }
 
-        return ResponseEntity.ok(response);
+    @PostMapping("/registro")
+    public ResponseEntity<?> registro(@RequestBody Map<String, String> body) {
+        String nombre = body.get("nombre") != null ? body.get("nombre").trim() : "";
+        String email = body.get("email") != null ? body.get("email").trim().toLowerCase() : "";
+        String password = body.get("password") != null ? body.get("password") : "";
+
+        if (nombre.isBlank() || email.isBlank() || password.length() < 4) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "Nombre, correo y contraseña (mínimo 4 caracteres) son obligatorios."));
+        }
+
+        if (usuarioRepository.findByEmail(email).isPresent()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Ya existe una cuenta registrada con ese correo."));
+        }
+
+        Usuario nuevo = new Usuario();
+        nuevo.setNombre(nombre);
+        nuevo.setEmail(email);
+        nuevo.setPassword(passwordEncoder.encode(password));
+        nuevo.setRol("ROLE_CLIENTE");
+        usuarioRepository.save(nuevo);
+
+        String token = jwtService.generarToken(nuevo.getEmail(), nuevo.getRol());
+        return ResponseEntity.status(HttpStatus.CREATED).body(new LoginResponse(
+                token,
+                nuevo.getEmail(),
+                nuevo.getNombre(),
+                nuevo.getRol()));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(Authentication auth) {
+        if (auth == null || auth.getName() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Token inválido o expirado."));
+        }
+
+        Usuario usuario = usuarioRepository.findByEmail(auth.getName()).orElse(null);
+        if (usuario == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Usuario no encontrado."));
+        }
+
+        String nuevoToken = jwtService.generarToken(usuario.getEmail(), usuario.getRol());
+        return ResponseEntity.ok(new LoginResponse(
+                nuevoToken,
+                usuario.getEmail(),
+                usuario.getNombre(),
+                usuario.getRol()));
     }
 }
