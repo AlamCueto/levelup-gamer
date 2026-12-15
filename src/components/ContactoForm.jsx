@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Form, Button, Card, Alert, Row, Col, Badge } from 'react-bootstrap';
+import { Form, Button, Card, Alert, Row, Col, Badge, Ratio } from 'react-bootstrap';
 
 export const ContactoForm = () => {
   const [contacto, setContacto] = useState({
@@ -47,7 +47,6 @@ export const ContactoForm = () => {
       const txt = mensajeUsuario.toLowerCase();
       let respuestaBot = '';
 
-      // 1. FILTRO ÉTICO DE SEGURIDAD Y LÍMITES
       const temasProhibidos = [
         'hack', 'crack', 'piratear', 'cheat', 'trampa', 'exploit',
         'insulto', 'politica', 'droga', 'arma', 'ilegal', 'password'
@@ -58,9 +57,7 @@ export const ContactoForm = () => {
       if (detectaRestriccion) {
         respuestaBot =
           '🛡️ **Aviso Ético:** Como asistente de Level-Up Gamer, estoy programado bajo directrices éticas que me impiden hablar o responder sobre actividades ilegales, hacks, trampas o contenido fuera de nuestras políticas de servicio. ¿Puedo ayudarte con algún tema sobre hardware o la tienda?';
-      }
-      // 2. CONTEXTO DE HARDWARE, TIENDA Y SERVICIOS
-      else if (txt.includes('duoc') || txt.includes('descuento') || txt.includes('convenio') || txt.includes('20%')) {
+      } else if (txt.includes('duoc') || txt.includes('descuento') || txt.includes('convenio') || txt.includes('20%')) {
         respuestaBot =
           '🎓 ¡Con tu correo institucional (@duocuc.cl o @profesor.duoc.cl) obtienes un 20% OFF de por vida en todo nuestro catálogo!';
       } else if (txt.includes('envio') || txt.includes('despacho') || txt.includes('demora') || txt.includes('cuanto tarda')) {
@@ -78,9 +75,7 @@ export const ContactoForm = () => {
       } else if (txt.includes('hola') || txt.includes('buenas') || txt.includes('saludos')) {
         respuestaBot =
           '👋 ¡Hola! ¿Cómo estás? Puedo asesorarte con información de productos, garantía, envíos y convenios de la tienda.';
-      } 
-      // 3. RESPUESTA POR DEFECTO MANTENIENDO LÍMITES ÉTICOS
-      else {
+      } else {
         respuestaBot =
           '🤖 Entiendo tu mensaje. Como IA centrada en el soporte de Level-Up Gamer, mis conocimientos están acotados a asesoría e-commerce, productos gamer y atención al cliente. ¿Te gustaría consultar sobre envíos, garantías o convenios?';
       }
@@ -90,11 +85,11 @@ export const ContactoForm = () => {
   };
 
   return (
-    <div className="position-relative">
-      <Row className="g-4 align-items-stretch">
+    <section className="position-relative my-4">
+      <Row className="g-4 align-items-stretch mb-4">
         {/* COLUMNA IZQUIERDA: Información de contacto y acceso a IA */}
         <Col md={5}>
-          <Card bg="dark" text="white" className="border-secondary h-100 p-3 shadow-lg d-flex flex-column justify-content-between">
+          <Card as="article" bg="dark" text="white" className="border-secondary h-100 p-3 shadow-lg d-flex flex-column justify-content-between">
             <Card.Body>
               <Card.Title as="h3" className="text-info mb-3 fw-bold">
                 Soporte Level-Up
@@ -120,7 +115,6 @@ export const ContactoForm = () => {
                 <span className="text-light" style={{ color: '#cccccc' }}>Lunes a Viernes de 09:00 a 18:00 hrs</span>
               </p>
 
-              {/* Acceso Rápido al Bot con IA Ética */}
               <Card className="bg-black border-success mt-4 p-3 text-center">
                 <Badge bg="success" className="mb-2 w-auto mx-auto px-3 py-1">
                   IA ÉTICA & SOPORTE EN VIVO
@@ -139,7 +133,7 @@ export const ContactoForm = () => {
 
         {/* COLUMNA DERECHA: Formulario de Contacto */}
         <Col md={7}>
-          <Card bg="dark" text="white" className="border-secondary p-3 shadow-lg">
+          <Card as="article" bg="dark" text="white" className="border-secondary p-3 shadow-lg">
             <Card.Body>
               <Card.Title as="h3" className="text-success mb-3 fw-bold">
                 Envíanos un Mensaje
@@ -157,6 +151,7 @@ export const ContactoForm = () => {
                   <Form.Control
                     type="text"
                     name="nombre"
+                    autoComplete="name"
                     placeholder="Tu nombre"
                     value={contacto.nombre}
                     onChange={handleChange}
@@ -170,6 +165,7 @@ export const ContactoForm = () => {
                   <Form.Control
                     type="email"
                     name="email"
+                    autoComplete="email"
                     placeholder="tu@correo.com"
                     value={contacto.email}
                     onChange={handleChange}
@@ -215,6 +211,26 @@ export const ContactoForm = () => {
           </Card>
         </Col>
       </Row>
+
+      {/* BLOQUE VIDEO EMBEBIDO */}
+      <Card as="article" bg="dark" text="white" className="border-secondary p-3 shadow-sm">
+        <Card.Body>
+          <Card.Title as="h3" className="neon-green fw-bold mb-2">
+            Conoce la Experiencia Level-Up Gamer
+          </Card.Title>
+          <p className="text-light mb-3">
+            Descubre cómo armamos nuestros setups de alto rendimiento y los beneficios exclusivos para estudiantes y docentes de Duoc UC.
+          </p>
+          <Ratio aspectRatio="16x9" className="rounded overflow-hidden border border-secondary">
+            <iframe
+              src="https://www.youtube.com/embed/rpLmHMmamx4"
+              title="Presentación Setup Level-Up Gamer Chile"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </Ratio>
+        </Card.Body>
+      </Card>
 
       {/* BURBUJA FLOTANTE EN LA ESQUINA INFERIOR DERECHA */}
       <div style={{ position: 'fixed', bottom: '25px', right: '25px', zIndex: 1050 }}>
@@ -271,6 +287,6 @@ export const ContactoForm = () => {
           </Card>
         )}
       </div>
-    </div>
+    </section>
   );
 };

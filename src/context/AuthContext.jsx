@@ -1,5 +1,4 @@
-import { createContext, useState, useContext } from 'react';
-import api from '../servicios/api';
+import { createContext, useState, useContext, useEffect, useCallback } from 'react';import api from '../servicios/api';
 
 const AuthContext = createContext();
 
@@ -167,6 +166,32 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('user');
     localStorage.removeItem('token');
   };
+
+  // Renueva automáticamente JWT cuando le quedan menos de 10 minutos para expirar
+  useEffect(() => {
+    if (!user?.token) return;
+    const payload = decodificarPayload(user.token);
+    if (!payload?.exp) return;
+
+    const tiempoRestanteMs = payload.exp * 1000 - Date.now();
+    const umbralRenovacionMs = 10 * 60 * 1000; // 10 minutos antes de expirar
+
+    if (tiempoRestanteMs <= 0) {
+      logout();
+      return;
+    }
+
+    if (tiempoRestanteMs <= umbralRenovacionMs) {
+      renovarToken();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      renovarToken();
+    }, tiempoRestanteMs - umbralRenovacionMs);
+
+    return () => clearTimeout(timer);
+  }, [user?.token]);
 
   return (
     <AuthContext.Provider value={{ user, login, logout, register, renovarToken }}>

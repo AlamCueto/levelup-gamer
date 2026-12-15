@@ -168,10 +168,11 @@ const LoginForm = () => {
       <h3 className="text-center neon-green mb-3 fw-bold">Iniciar Sesión</h3>
       {error && <Alert variant="danger" className="py-2 fs-6">{error}</Alert>}
       <Form onSubmit={handleSubmit}>
-        <Form.Group className="mb-3">
+        <Form.Group className="mb-3" controlId="loginEmail">
           <Form.Label className="text-light">Correo Electrónico</Form.Label>
           <Form.Control
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -179,10 +180,11 @@ const LoginForm = () => {
             className="bg-dark text-white border-secondary"
           />
         </Form.Group>
-        <Form.Group className="mb-3">
+        <Form.Group className="mb-3" controlId="loginPassword">
           <Form.Label className="text-light">Contraseña</Form.Label>
           <Form.Control
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
