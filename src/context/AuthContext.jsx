@@ -39,13 +39,15 @@ const extraerRolDesdeToken = (token, rolFallback) => {
   return rolFallback || null;
 };
 
-const construirUsuario = ({ token, email, nombre, rol }) => {
+cconst construirUsuario = ({ token, email, nombre, rol }) => {
   const payload = decodificarPayload(token);
   const correoFinal = payload?.sub || email || '';
   const rolFinal = extraerRolDesdeToken(token, rol);
   const emailLower = correoFinal.toLowerCase();
   const esDuoc =
-    emailLower.endsWith('@duocuc.cl') || emailLower.endsWith('@profesor.duoc.cl');
+    emailLower.endsWith('@duoc.cl') ||
+    emailLower.endsWith('@duocuc.cl') ||
+    emailLower.endsWith('@profesor.duoc.cl');
 
   return {
     email: correoFinal,
