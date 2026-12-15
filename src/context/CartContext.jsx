@@ -87,7 +87,9 @@ useEffect(() => {
   const esAlumnoDuocValido = Boolean(
     user &&
     !esVendedor &&
-    (correoLower.endsWith('@duocuc.cl') || correoLower.endsWith('@profesor.duoc.cl'))
+    (correoLower.endsWith('@duoc.cl') ||
+    correoLower.endsWith('@duocuc.cl') || 
+    correoLower.endsWith('@profesor.duoc.cl'))
   );
 
   const descuentoDuoc = esAlumnoDuocValido ? Math.round(subtotal * 0.2) : 0;
