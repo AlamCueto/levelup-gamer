@@ -71,8 +71,9 @@ public class PedidoService {
         }
 
         boolean esDuoc = emailUsuario != null &&
-                (emailUsuario.toLowerCase().endsWith("@duocuc.cl") ||
-                        emailUsuario.toLowerCase().endsWith("@profesor.duoc.cl"));
+                ((emailUsuario.toLowerCase().endsWith("@duoc.cl") ||
+                        emailUsuario.toLowerCase().endsWith("@duocuc.cl") ||
+                        emailUsuario.toLowerCase().endsWith("@profesor.duoc.cl")));
         int totalFinal = esDuoc ? (int) Math.round(subtotal * 0.8) : subtotal;
 
         nuevoPedido.setUnidades(unidades);
