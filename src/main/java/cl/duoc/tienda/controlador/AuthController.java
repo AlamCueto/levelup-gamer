@@ -1,11 +1,13 @@
 package cl.duoc.tienda.controlador;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -94,23 +96,37 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<?> refresh(Authentication auth) {
-        if (auth == null || auth.getName() == null) {
+    public ResponseEntity<?> refresh(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Token inválido o expirado."));
+                    .body(Map.of("error", "Sesión inválida o expirada."));
         }
 
-        Usuario usuario = usuarioRepository.findByEmail(auth.getName()).orElse(null);
-        if (usuario == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Usuario no encontrado."));
+        String email = authentication.getName();
+        Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);
+
+        if (usuarioOpt.isPresent()) {
+            Usuario usuario = usuarioOpt.get();
+            String nuevoToken = jwtService.generarToken(usuario.getEmail(), usuario.getRol());
+            return ResponseEntity.ok(new LoginResponse(
+                    nuevoToken,
+                    usuario.getEmail(),
+                    usuario.getNombre(),
+                    usuario.getRol()));
         }
 
-        String nuevoToken = jwtService.generarToken(usuario.getEmail(), usuario.getRol());
+        // Respaldo para usuarios en memoria (admin@levelup.cl / vendedor@levelup.cl)
+        String rol = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse("ROLE_CLIENTE");
+
+        String nuevoToken = jwtService.generarToken(email, rol);
         return ResponseEntity.ok(new LoginResponse(
                 nuevoToken,
-                usuario.getEmail(),
-                usuario.getNombre(),
-                usuario.getRol()));
+                email,
+                email,
+                rol));
     }
 }
