@@ -39,7 +39,7 @@ const extraerRolDesdeToken = (token, rolFallback) => {
   return rolFallback || null;
 };
 
-cconst construirUsuario = ({ token, email, nombre, rol }) => {
+  const construirUsuario = ({ token, email, nombre, rol }) => {
   const payload = decodificarPayload(token);
   const correoFinal = payload?.sub || email || '';
   const rolFinal = extraerRolDesdeToken(token, rol);
